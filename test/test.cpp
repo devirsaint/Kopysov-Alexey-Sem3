@@ -296,26 +296,37 @@ TEST(Generators, FailedInputDoesNotChangeMatrix)
 	}
 }
 
-TEST(Exercise, PolymorphicFillAndSolve)
+TEST(Exercise, FillsOnConstructionAndSolves)
 {
 	Matrix<int> matrix(2, 2);
 	const ConstantGenerator generator(3);
 	Task1 task(matrix, generator);
 	Exercise& exercise = task;
 	expectMatrix(matrix, {{3, 3}, {3, 3}});
-	matrix[0][0] = 1;
-	exercise.fill();
-	expectMatrix(matrix, {{3, 3}, {3, 3}});
 	exercise.solve();
 	expectMatrix(matrix, {{0, 0}, {0, 0}});
+}
+
+/**
+* @brief Запускает решение задания на матрице с заданными числами
+* @param matrix - матрица с числами для проверки
+* @return Матрица после выполнения задания
+*/
+template<typename Task>
+Matrix<int> solveTask(Matrix<int> matrix)
+{
+	Matrix<int> input;
+	const ZeroGenerator generator;
+	Task task(input, generator);
+	input = std::move(matrix);
+	task.solve();
+	return input;
 }
 
 TEST(Task1, ReplacesAllPositiveAndNegativeOddElements)
 {
 	Matrix<int> matrix{{1, 3, -5, 2}, {-1, 0, -4, 7}};
-	ZeroGenerator generator;
-	Task1(matrix, generator, Exercise::FillMode::KeepValues).solve();
-	expectMatrix(matrix, {{0, 0, 0, 2}, {0, 0, -4, 0}});
+	expectMatrix(solveTask<Task1>(matrix), {{0, 0, 0, 2}, {0, 0, -4, 0}});
 }
 
 TEST(Task1, IntegerLimits)
@@ -323,61 +334,48 @@ TEST(Task1, IntegerLimits)
 	const int min = std::numeric_limits<int>::min();
 	const int max = std::numeric_limits<int>::max();
 	Matrix<int> matrix{{min, max, min + 1}};
-	ZeroGenerator generator;
-	Task1(matrix, generator, Exercise::FillMode::KeepValues).solve();
-	expectMatrix(matrix, {{min, 0, 0}});
+	expectMatrix(solveTask<Task1>(matrix), {{min, 0, 0}});
 }
 
 TEST(Task1, NoOddElements)
 {
 	Matrix<int> matrix{{0, 2}, {-4, 6}};
-	ZeroGenerator generator;
-	Task1(matrix, generator, Exercise::FillMode::KeepValues).solve();
-	expectMatrix(matrix, {{0, 2}, {-4, 6}});
+	expectMatrix(solveTask<Task1>(matrix), {{0, 2}, {-4, 6}});
 }
 
 TEST(Task2, InsertsAfterAllMatchingOriginalColumns)
 {
 	Matrix<int> matrix{{5, 0, 7, 0}, {8, 2, 0, 0}};
-	ZeroGenerator generator;
-	Task2(matrix, generator, Exercise::FillMode::KeepValues).solve();
-	expectMatrix(matrix, {{5, 0, 5, 7, 5, 0, 5}, {8, 2, 8, 0, 8, 0, 8}});
+	expectMatrix(solveTask<Task2>(matrix), {{5, 0, 5, 7, 5, 0, 5}, {8, 2, 8, 0, 8, 0, 8}});
 }
 
 TEST(Task2, FirstColumnContainsZero)
 {
 	Matrix<int> matrix{{0, 4}, {3, 0}};
-	ZeroGenerator generator;
-	Task2(matrix, generator, Exercise::FillMode::KeepValues).solve();
 	// Вставленные столбцы повторно не обрабатываются.
-	expectMatrix(matrix, {{0, 0, 4, 0}, {3, 3, 0, 3}});
+	expectMatrix(solveTask<Task2>(matrix), {{0, 0, 4, 0}, {3, 3, 0, 3}});
 }
 
 TEST(Task2, NoZeros)
 {
 	Matrix<int> matrix{{1, 2}, {3, 4}};
-	ZeroGenerator generator;
-	Task2(matrix, generator, Exercise::FillMode::KeepValues).solve();
-	expectMatrix(matrix, {{1, 2}, {3, 4}});
+	expectMatrix(solveTask<Task2>(matrix), {{1, 2}, {3, 4}});
 }
 
 TEST(Task2, AllZeros)
 {
 	Matrix<int> matrix(2, 3);
 	ZeroGenerator generator;
-	Task2(matrix, generator, Exercise::FillMode::KeepValues).solve();
+	Task2(matrix, generator).solve();
 	expectMatrix(matrix, {{0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}});
 }
 
 TEST(Task2, SingleRowAndSingleColumn)
 {
-	ZeroGenerator generator;
 	Matrix<int> row{{2, 0, 3}};
-	Task2(row, generator, Exercise::FillMode::KeepValues).solve();
-	expectMatrix(row, {{2, 0, 2, 3}});
+	expectMatrix(solveTask<Task2>(row), {{2, 0, 2, 3}});
 	Matrix<int> column{{0}, {5}};
-	Task2(column, generator, Exercise::FillMode::KeepValues).solve();
-	expectMatrix(column, {{0, 0}, {5, 5}});
+	expectMatrix(solveTask<Task2>(column), {{0, 0}, {5, 5}});
 }
 
 TEST(Tasks, EmptyMatrices)
@@ -386,37 +384,41 @@ TEST(Tasks, EmptyMatrices)
 	for (auto matrix : {Matrix<int>(), Matrix<int>(0, 3), Matrix<int>(2, 0)})
 	{
 		const Matrix<int> original(matrix);
-		Task1(matrix, generator, Exercise::FillMode::KeepValues).solve();
-		Task2(matrix, generator, Exercise::FillMode::KeepValues).solve();
+		Task1(matrix, generator).solve();
+		Task2(matrix, generator).solve();
 		expectMatrix(matrix, original);
 	}
 }
 
 TEST(Tasks, IndependentResults)
 {
-	Matrix<int> first{{1, 2}, {3, 0}};
-	Matrix<int> second(first);
-	ZeroGenerator generator;
-	Task1(first, generator, Exercise::FillMode::KeepValues).solve();
-	Task2(second, generator, Exercise::FillMode::KeepValues).solve();
+	std::istringstream input("1 2 3 0 1 2 3 0");
+	const IStreamGenerator generator(input);
+	Matrix<int> first(2, 2);
+	Matrix<int> second(2, 2);
+	Task1 task1(first, generator);
+	Task2 task2(second, generator);
+	task1.solve();
+	expectMatrix(second, {{1, 2}, {3, 0}});
+	task2.solve();
 	expectMatrix(first, {{0, 2}, {0, 0}});
 	expectMatrix(second, {{1, 2, 1}, {3, 0, 3}});
 }
 
 TEST(Tasks, ThreeRowsInputAndBothTasks)
 {
-	std::istringstream input("5 0 7 2 -3 4 0 -6 8 9 10 0");
+	std::istringstream input("5 0 7 2 -3 4 0 -6 8 9 10 0 3 0 8 9 1 2 0 4 7 8 9 0");
 	IStreamGenerator generator(input);
 	Matrix<int> first(3, 4);
 	Task1 task1(first, generator);
-	Matrix<int> second(first);
-	Task2 task2(second, generator, Exercise::FillMode::KeepValues);
+	Matrix<int> second(3, 4);
+	Task2 task2(second, generator);
 	task1.solve();
 	task2.solve();
 	expectMatrix(first, {{0, 0, 0, 2}, {0, 4, 0, -6}, {8, 0, 10, 0}});
 	expectMatrix(second, {
-		{5, 0, 5, 7, 5, 2, 5},
-		{-3, 4, -3, 0, -3, -6, -3},
-		{8, 9, 8, 10, 8, 0, 8}
+		{3, 0, 3, 8, 3, 9, 3},
+		{1, 2, 1, 0, 1, 4, 1},
+		{7, 8, 7, 9, 7, 0, 7}
 	});
 }
