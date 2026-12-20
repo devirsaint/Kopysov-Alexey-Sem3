@@ -42,16 +42,19 @@ TEST(CarService, ReportByMasterAndDay)
 {
 	const Repair repair(15000);
 	const Master first("А.А.А.", repair);
-	const Master second("С.В.Н.", repair);
+	const Master second("А.А.А.", repair);
 	const Date date(1, 12, 2026);
 	const Car car("Kia Sportage", { Work(first, date), Work(second, date), Work(first) });
 
 	const CarService shop({ Client("И.С.А.", { car }) });
-	const std::vector<CarService::ReportEntry> works = shop.getCompletedWorks("А.А.А.", date, date);
+	const std::vector<CarService::ReportEntry> works = shop.getCompletedWorks(first.getId(), date, date);
 	ASSERT_EQ(works.size(), 1u);
-	EXPECT_EQ(works.front().work.getMaster().getInitials(), "А.А.А.");
+	EXPECT_EQ(works.front().work.getMaster().getId(), first.getId());
 	EXPECT_EQ(works.front().work.getDate().toString(), date.toString());
-	EXPECT_TRUE(shop.getCompletedWorks("А.Б.А.", date, date).empty());
+	EXPECT_TRUE(shop.getCompletedWorks(0, date, date).empty());
+	const std::vector<CarService::ReportEntry> other = shop.getCompletedWorks(second.getId(), date, date);
+	ASSERT_EQ(other.size(), 1u);
+	EXPECT_EQ(other.front().work.getMaster().getId(), second.getId());
 }
 
 TEST(CarService, ReportByMonthQuarterAndYear)
@@ -70,9 +73,9 @@ TEST(CarService, ReportByMonthQuarterAndYear)
 
 	const CarService shop({ Client("И.С.А.", { car }) });
 	const Date end(31, 12, 2026);
-	EXPECT_EQ(shop.getCompletedWorks("А.Б.А.", Date(1, 12, 2026), end).size(), 2u);
-	EXPECT_EQ(shop.getCompletedWorks("А.Б.А.", Date(1, 10, 2026), end).size(), 3u);
-	EXPECT_EQ(shop.getCompletedWorks("А.Б.А.", Date(1, 1, 2026), end).size(), 4u);
+	EXPECT_EQ(shop.getCompletedWorks(painter.getId(), Date(1, 12, 2026), end).size(), 2u);
+	EXPECT_EQ(shop.getCompletedWorks(painter.getId(), Date(1, 10, 2026), end).size(), 3u);
+	EXPECT_EQ(shop.getCompletedWorks(painter.getId(), Date(1, 1, 2026), end).size(), 4u);
 }
 
 TEST(CarService, InvalidDates)
@@ -82,8 +85,8 @@ TEST(CarService, InvalidDates)
 	const Car car("Audi A6", { Work(washer) });
 	const CarService shop({ Client("И.С.А.", { car }) });
 	EXPECT_THROW(Work(washer, Date(29, 2, 2026)), std::invalid_argument);
-	EXPECT_THROW(shop.getCompletedWorks("В.С.И.", Date(1, 3, 2026), Date(1, 2, 2026)), std::invalid_argument);
-	EXPECT_THROW(shop.getCompletedWorks("В.С.И.", Date(31, 4, 2026), Date(1, 5, 2026)), std::invalid_argument);
+	EXPECT_THROW(shop.getCompletedWorks(washer.getId(), Date(1, 3, 2026), Date(1, 2, 2026)), std::invalid_argument);
+	EXPECT_THROW(shop.getCompletedWorks(washer.getId(), Date(31, 4, 2026), Date(1, 5, 2026)), std::invalid_argument);
 }
 
 TEST(Client, SeveralCarsAndDiscount)
@@ -103,7 +106,7 @@ TEST(Client, SeveralCarsAndDiscount)
 	EXPECT_DOUBLE_EQ(client.getDiscount(), 10);
 	EXPECT_DOUBLE_EQ(client.getCost(), 28350);
 	const CarService shop({ client });
-	const std::vector<CarService::ReportEntry> works = shop.getCompletedWorks("А.А.А.", Date(1, 12, 2026), Date(5, 12, 2026));
+	const std::vector<CarService::ReportEntry> works = shop.getCompletedWorks(mechanic.getId(), Date(1, 12, 2026), Date(5, 12, 2026));
 	ASSERT_EQ(works.size(), 2u);
 	EXPECT_EQ(works[0].model, "Kia Sportage");
 	EXPECT_EQ(works[1].model, "BMW M5");
@@ -140,19 +143,19 @@ TEST(CarService, SameModelDifferentOwners)
 	const Car first("Kia Sportage", { Work(mechanic) });
 	const Car second("Kia Sportage", { Work(washer) });
 	const Car audi("Audi A6", { Work(washer) });
-	const CarService shop({
-		Client("И.С.А.", { first, audi }),
-		Client("М.О.В.", { second })
-	});
+	const Client firstOwner("И.С.А.", { first, audi });
+	const Client secondOwner("И.С.А.", { second });
+	const CarService shop({ firstOwner, secondOwner });
 
 	ASSERT_EQ(shop.getClients().size(), 2u);
 	const std::vector<std::string> models{ "Kia Sportage", "Audi A6", "Kia Sportage" };
 	EXPECT_EQ(shop.getCarModels(), models);
 	const std::vector<CarService::CarInfo> cars = shop.findCars("Kia Sportage");
 	ASSERT_EQ(cars.size(), 2u);
-	EXPECT_EQ(cars[0].owner, "И.С.А.");
+	EXPECT_EQ(cars[0].ownerId, firstOwner.getId());
 	EXPECT_DOUBLE_EQ(cars[0].car.getCost(), 15000);
-	EXPECT_EQ(cars[1].owner, "М.О.В.");
+	EXPECT_EQ(cars[1].ownerId, secondOwner.getId());
+	EXPECT_NE(cars[0].ownerId, cars[1].ownerId);
 	EXPECT_DOUBLE_EQ(cars[1].car.getCost(), 1500);
 	EXPECT_TRUE(shop.findCars("BMW M5").empty());
 }
@@ -167,7 +170,7 @@ TEST(CarService, ReportForSeveralClients)
 	const Car audi("Audi A6", { Work(mechanic, end), Work(mechanic) });
 	const CarService shop({ Client("И.С.А.", { kia }), Client("М.О.В.", { audi }) });
 
-	const std::vector<CarService::ReportEntry> report = shop.getCompletedWorks("А.А.А.", begin, end);
+	const std::vector<CarService::ReportEntry> report = shop.getCompletedWorks(mechanic.getId(), begin, end);
 	ASSERT_EQ(report.size(), 2u);
 	EXPECT_EQ(report[0].model, "Kia Sportage");
 	EXPECT_EQ(report[0].work.getDate().toString(), begin.toString());
@@ -181,8 +184,34 @@ TEST(CarService, Empty)
 	EXPECT_TRUE(shop.getCarModels().empty());
 	EXPECT_TRUE(shop.findCars("Kia Sportage").empty());
 	const Date date(1, 12, 2026);
-	EXPECT_TRUE(shop.getCompletedWorks("А.А.А.", date, date).empty());
-	EXPECT_THROW(shop.getCompletedWorks("А.А.А.", date, Date(30, 11, 2026)), std::invalid_argument);
+	EXPECT_TRUE(shop.getCompletedWorks(1, date, date).empty());
+	EXPECT_THROW(shop.getCompletedWorks(1, date, Date(30, 11, 2026)), std::invalid_argument);
+}
+
+TEST(Person, UniqueIdsAndCopies)
+{
+	const Repair repair(15000);
+	const Master master("А.А.А.", repair);
+	const Client client("А.А.А.", {});
+	const Person& employee = master;
+	const Person& owner = client;
+	EXPECT_NE(employee.getId(), owner.getId());
+	EXPECT_EQ(employee.getInitials(), owner.getInitials());
+	EXPECT_EQ(Work(master).getMaster().getId(), employee.getId());
+}
+
+TEST(CarService, ClientsWithSameInitials)
+{
+	const Washing washing(1500);
+	const Master washer("В.С.И.", washing);
+	const Car kia("Kia Sportage", { Work(washer) });
+	const Client first("И.С.А.", { kia }, 10);
+	const Client second("И.С.А.", { kia });
+	const CarService shop({ first, second });
+
+	EXPECT_DOUBLE_EQ(shop.getClientById(first.getId()).getCost(), 1350);
+	EXPECT_DOUBLE_EQ(shop.getClientById(second.getId()).getCost(), 1500);
+	EXPECT_THROW(shop.getClientById(washer.getId()), std::out_of_range);
 }
 
 TEST(Master, ServiceReference)
@@ -228,5 +257,5 @@ TEST(Date, EmptyDate)
 	EXPECT_TRUE(empty.isEmpty());
 	EXPECT_TRUE(empty.toString().empty());
 	const CarService shop({});
-	EXPECT_THROW(shop.getCompletedWorks("А.А.А.", empty, Date(1, 12, 2026)), std::invalid_argument);
+	EXPECT_THROW(shop.getCompletedWorks(1, empty, Date(1, 12, 2026)), std::invalid_argument);
 }
