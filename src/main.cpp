@@ -1,3 +1,4 @@
+#include <charconv>
 #include <exception>
 #include <iostream>
 #include <stdexcept>
@@ -23,6 +24,19 @@ std::string getString();
 Date getDate();
 
 /**
+* @brief Выводит ID и инициалы клиента или мастера
+* @param person - клиент или мастер
+*/
+void printPerson(const Person& person);
+
+/**
+* @brief Считывает ID мастера и проверяет его наличие в списке
+* @param masters - мастера автосервиса
+* @return ID выбранного мастера
+*/
+int getMasterId(const std::vector<Master>& masters);
+
+/**
 * @brief Выводит название и цену услуги
 * @param service - услуга автосервиса
 */
@@ -37,8 +51,9 @@ void printCars(const CarService& carService);
 /**
 * @brief Выводит работы мастера за указанный период
 * @param carService - автосервис
+* @param masters - мастера автосервиса
 */
-void printReport(const CarService& carService);
+void printReport(const CarService& carService, const std::vector<Master>& masters);
 
 /**
 * @brief Точка входа в программу, демонстрирует работу автосервиса
@@ -64,6 +79,7 @@ int main()
 		const Master washer("В.С.И.", washing);
 		const Master cleaner("Д.Н.В.", cleaning);
 		const Master tuner("Е.М.П.", tuning);
+		const std::vector<Master> masters{ mechanic, painter, washer, cleaner, tuner };
 
 		const Car kia("Kia Sportage", { Work(mechanic, Date(1, 12, 2026)), Work(washer, Date(2, 12, 2026)) });
 		const Car bmw("BMW M5", { Work(painter, Date(3, 12, 2026)), Work(tuner) });
@@ -85,14 +101,13 @@ int main()
 
 		printCars(carService);
 
-		std::cout << "\nМастера: " << mechanic.getInitials() << ", " << painter.getInitials() << ", "
-			<< washer.getInitials() << ", " << cleaner.getInitials() << ", " << tuner.getInitials() << '\n';
-		printReport(carService);
+		printReport(carService, masters);
 
 		std::cout << "\nСтоимость обслуживания клиентов:\n";
 		for (const Client& client : carService.getClients())
 		{
-			std::cout << client.getInitials() << ", скидка " << client.getDiscount() << "% — "
+			printPerson(client);
+			std::cout << ", скидка " << client.getDiscount() << "% — "
 				<< client.getCost() << " руб.\n";
 		}
 	}
@@ -135,6 +150,32 @@ Date getDate()
 	return Date(day, month, year);
 }
 
+void printPerson(const Person& person)
+{
+	std::cout << "ID " << person.getId() << " (" << person.getInitials() << ")";
+}
+
+int getMasterId(const std::vector<Master>& masters)
+{
+	std::cout << "Введите ID мастера: ";
+	const std::string text = getString();
+	int id = 0;
+	const char* end = text.data() + text.size();
+	const auto result = std::from_chars(text.data(), end, id);
+	if (result.ec != std::errc() || result.ptr != end || id <= 0)
+	{
+		throw std::invalid_argument("ID мастера должен быть положительным целым числом");
+	}
+	for (const Master& master : masters)
+	{
+		if (master.getId() == id)
+		{
+			return id;
+		}
+	}
+	throw std::invalid_argument("Мастер с таким ID не найден");
+}
+
 void printService(const Service& service)
 {
 	std::cout << service.getName() << " — " << service.getPrice() << " руб.\n";
@@ -156,7 +197,9 @@ void printCars(const CarService& carService)
 	}
 	for (const CarService::CarInfo& info : cars)
 	{
-		std::cout << "Владелец: " << info.owner << '\n';
+		std::cout << "Владелец: ";
+		printPerson(carService.getClientById(info.ownerId));
+		std::cout << '\n';
 		std::cout << "Услуги для " << info.car.getModel() << ":\n";
 		for (const Work& work : info.car.getWorks())
 		{
@@ -165,22 +208,27 @@ void printCars(const CarService& carService)
 	}
 }
 
-void printReport(const CarService& carService)
+void printReport(const CarService& carService, const std::vector<Master>& masters)
 {
-	std::cout << "Введите инициалы мастера: ";
-	const std::string initials = getString();
+	std::cout << "\nМастера:\n";
+	for (const Master& master : masters)
+	{
+		printPerson(master);
+		std::cout << " — " << master.getService().getName() << '\n';
+	}
+	const int masterId = getMasterId(masters);
 	std::cout << "Введите начало периода (ДД.ММ.ГГГГ): ";
 	const Date begin = getDate();
 	std::cout << "Введите конец периода (ДД.ММ.ГГГГ): ";
 	const Date end = getDate();
-	const std::vector<CarService::ReportEntry> report = carService.getCompletedWorks(initials, begin, end);
+	const std::vector<CarService::ReportEntry> report = carService.getCompletedWorks(masterId, begin, end);
 	if (report.empty())
 	{
 		std::cout << "Нет выполненных работ\n";
 	}
 	else
 	{
-		std::cout << "\nРаботы мастера " << initials << " за указанный период:\n";
+		std::cout << "\nРаботы мастера с ID " << masterId << " за указанный период:\n";
 		for (const CarService::ReportEntry& entry : report)
 		{
 			const Service& service = entry.work.getMaster().getService();
