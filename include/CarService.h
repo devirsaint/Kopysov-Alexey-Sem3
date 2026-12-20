@@ -14,11 +14,11 @@ private:
 
 public:
 	/**
-	* @brief Найденный автомобиль и инициалы его владельца
+	* @brief Найденный автомобиль и ID его владельца
 	*/
 	struct CarInfo
 	{
-		std::string owner;
+		int ownerId;
 		Car car;
 	};
 
@@ -49,6 +49,13 @@ public:
 	const std::vector<Client>& getClients() const;
 
 	/**
+	* @brief Находит клиента по ID
+	* @param clientId - идентификатор клиента
+	* @return Ссылка на клиента
+	*/
+	const Client& getClientById(const int clientId) const;
+
+	/**
 	* @brief Возвращает список машин в автосервисе
 	* @return Марки и модели автомобилей
 	*/
@@ -57,17 +64,17 @@ public:
 	/**
 	* @brief Ищет автомобили по марке и модели
 	* @param model - марка и модель автомобиля
-	* @return Инициалы владельца и автомобиль для каждого совпадения
+	* @return ID владельца и автомобиль для каждого совпадения
 	*/
 	std::vector<CarInfo> findCars(const std::string& model) const;
 
 	/**
 	* @brief Находит выполненные мастером работы за указанный период
-	* @param initials - инициалы мастера
+	* @param masterId - идентификатор мастера
 	* @param begin - первый день периода
 	* @param end - последний день периода
 	* @return Модель автомобиля и выполненная работа для каждой записи отчёта
 	*/
-	std::vector<ReportEntry> getCompletedWorks(const std::string& initials,
+	std::vector<ReportEntry> getCompletedWorks(const int masterId,
 		const Date& begin, const Date& end) const;
 };
