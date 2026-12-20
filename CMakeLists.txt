@@ -19,6 +19,7 @@ add_library(core STATIC
     include/Washing.h src/Washing.cpp
     include/DryCleaning.h src/DryCleaning.cpp
     include/Tuning.h src/Tuning.cpp
+    include/Person.h src/Person.cpp
     include/Master.h src/Master.cpp
     include/Work.h src/Work.cpp
     include/Car.h src/Car.cpp
