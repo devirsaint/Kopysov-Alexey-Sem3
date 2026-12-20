@@ -1,80 +1,52 @@
 #pragma once
-#include "Client.h"
+#include "Person.h"
+#include "Car.h"
 
 /**
-* @brief Клиенты автосервиса и работы по их автомобилям
+* @brief Клиент автосервиса
 */
-class CarService
+class Client : public Person
 {
 private:
 	/**
-	* @param clients - клиенты автосервиса
+	* @param cars - автомобили клиента
 	*/
-	std::vector<Client> clients;
+	std::vector<Car> cars;
+
+	/**
+	* @param discount - скидка постоянного клиента в процентах
+	*/
+	double discount;
 
 public:
 	/**
-	* @brief Найденный автомобиль и ID его владельца
+	* @brief Задаёт инициалы клиента, его автомобили и скидку
+	* @param initials - инициалы клиента
+	* @param cars - автомобили клиента
+	* @param discount - скидка в процентах
 	*/
-	struct CarInfo
-	{
-		int ownerId;
-		Car car;
-	};
+	Client(const std::string& initials, const std::vector<Car>& cars, const double discount = 0);
 
 	/**
-	* @brief Строка отчёта о выполненной работе
+	* @brief Деструктор класса Client
 	*/
-	struct ReportEntry
-	{
-		std::string model;
-		Work work;
-	};
+	~Client() override = default;
 
 	/**
-	* @brief Задаёт список клиентов автосервиса
-	* @param clients - клиенты и их автомобили
+	* @brief Возвращает автомобили клиента
+	* @return Ссылка на список автомобилей
 	*/
-	explicit CarService(const std::vector<Client>& clients);
+	const std::vector<Car>& getCars() const;
 
 	/**
-	* @brief Деструктор класса CarService
+	* @brief Возвращает скидку клиента
+	* @return Скидка в процентах
 	*/
-	~CarService() = default;
+	double getDiscount() const;
 
 	/**
-	* @brief Возвращает клиентов автосервиса
-	* @return Ссылка на список клиентов
+	* @brief Рассчитывает стоимость обслуживания всех автомобилей клиента
+	* @return Стоимость услуг с учётом скидки
 	*/
-	const std::vector<Client>& getClients() const;
-
-	/**
-	* @brief Находит клиента по ID
-	* @param clientId - идентификатор клиента
-	* @return Ссылка на клиента
-	*/
-	const Client& getClientById(const int clientId) const;
-
-	/**
-	* @brief Возвращает список машин в автосервисе
-	* @return Марки и модели автомобилей
-	*/
-	std::vector<std::string> getCarModels() const;
-
-	/**
-	* @brief Ищет автомобили по марке и модели
-	* @param model - марка и модель автомобиля
-	* @return ID владельца и автомобиль для каждого совпадения
-	*/
-	std::vector<CarInfo> findCars(const std::string& model) const;
-
-	/**
-	* @brief Находит выполненные мастером работы за указанный период
-	* @param masterId - идентификатор мастера
-	* @param begin - первый день периода
-	* @param end - последний день периода
-	* @return Модель автомобиля и выполненная работа для каждой записи отчёта
-	*/
-	std::vector<ReportEntry> getCompletedWorks(const int masterId,
-		const Date& begin, const Date& end) const;
+	double getCost() const;
 };
