@@ -1,17 +1,13 @@
 #pragma once
+#include "Person.h"
 #include "Service.h"
 
 /**
 * @brief Мастер автосервиса
 */
-class Master
+class Master : public Person
 {
 private:
-	/**
-	* @param initials - инициалы мастера
-	*/
-	std::string initials;
-
 	/**
 	* @param service - услуга, на которой специализируется мастер
 	*/
@@ -33,13 +29,7 @@ public:
 	/**
 	* @brief Деструктор класса Master
 	*/
-	~Master() = default;
-
-	/**
-	* @brief Возвращает инициалы мастера
-	* @return Инициалы мастера
-	*/
-	const std::string& getInitials() const;
+	~Master() override = default;
 
 	/**
 	* @brief Возвращает услугу, которую оказывает мастер
