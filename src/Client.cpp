@@ -3,17 +3,12 @@
 #include <stdexcept>
 
 Client::Client(const std::string& initials, const std::vector<Car>& cars, const double discount)
-	: initials(initials), cars(cars), discount(discount)
+	: Person(initials), cars(cars), discount(discount)
 {
 	if (discount < 0 || discount > 100)
 	{
 		throw std::invalid_argument("Скидка должна быть от 0 до 100 процентов");
 	}
-}
-
-const std::string& Client::getInitials() const
-{
-	return initials;
 }
 
 const std::vector<Car>& Client::getCars() const
